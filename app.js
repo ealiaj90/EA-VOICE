@@ -1,32 +1,32 @@
 const $=id=>document.getElementById(id);
 const micButton=$("micButton"),orb=$("orb");
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-let recognition=null,listening=false,micStream=null;
+let mediaStream=null,recorder=null,chunks=[],recording=false,asr=null,loadingModel=null;
+function setStatus(s){$("status").textContent=s}
 function speak(text){if(!("speechSynthesis"in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="sq-AL";u.rate=1;window.speechSynthesis.speak(u)}
 function reply(text){$("assistantTitle").textContent="EA VOICE";$("assistantText").textContent=text;$("assistantReply").textContent=text;speak(text)}
-function openPage(url,message){reply(message);setTimeout(()=>window.open(url,"_blank","noopener"),250)}
+function openPage(url,message){reply(message);window.location.href=url}
 function executeCommand(raw){const c=raw.toLowerCase().trim();$("userCommand").textContent=raw;
-if(c.includes("hap google"))return openPage("https://www.google.com","Po hap Google.");
-if(c.includes("hap youtube"))return openPage("https://www.youtube.com","Po hap YouTube.");
-if(c.includes("hap amazon"))return openPage("https://www.amazon.de","Po hap Amazon.");
-if(c.includes("sa është ora")||c.includes("sa eshte ora"))return reply("Tani është ora "+new Date().toLocaleTimeString("sq-AL",{hour:"2-digit",minute:"2-digit"}));
+if(c.includes("hap google")||c.includes("çel google")||c.includes("cel google"))return openPage("https://www.google.com","Po hap Google.");
+if(c.includes("hap youtube")||c.includes("çel youtube")||c.includes("cel youtube"))return openPage("https://www.youtube.com","Po hap YouTube.");
+if(c.includes("hap amazon")||c.includes("çel amazon")||c.includes("cel amazon"))return openPage("https://www.amazon.de","Po hap Amazon.");
+if(c.includes("sa është ora")||c.includes("sa eshte ora")||c.includes("sa është ora tani"))return reply("Tani është ora "+new Date().toLocaleTimeString("sq-AL",{hour:"2-digit",minute:"2-digit"}));
 if(c.startsWith("kërko ")||c.startsWith("kerko ")){const q=raw.replace(/^(kërko|kerko)\s+/i,"");return openPage("https://www.google.com/search?q="+encodeURIComponent(q),"Po kërkoj në internet për "+q)}
-if(c.startsWith("hape faqen ")) {const q=raw.replace(/^hape faqen\s+/i,"").trim();return openPage("https://www.google.com/search?q="+encodeURIComponent(q),"Po kërkoj faqen "+q)}
-reply("E kuptova komandën, por këtë veprim ende nuk e kam programuar.")}
-function stopMicStream(){if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}}
-async function startListening(){if(listening){recognition?.stop();return}
-if(!navigator.mediaDevices?.getUserMedia){reply("Ky shfletues nuk jep akses te mikrofoni. Hape faqen drejtpërdrejt në Safari.");return}
-try{
-micStream=await navigator.mediaDevices.getUserMedia({audio:true});
-}catch(e){reply("Safari nuk lejoi mikrofonin ("+(e.name||"gabim")+"). Kontrollo Settings > Apps > Safari > Microphone dhe vendose Allow.");return}
-if(!SpeechRecognition){stopMicStream();reply("Mikrofoni punon, por Safari nuk ofron njohje zëri në këtë pajisje. Duhet të përdorim një motor tjetër të të folurit.");return}
-recognition=new SpeechRecognition();recognition.lang="sq-AL";recognition.continuous=false;recognition.interimResults=true;
-recognition.onstart=()=>{listening=true;orb.classList.add("listening");$("assistantTitle").textContent="Po të dëgjoj...";$("assistantText").textContent="Fol tani në shqip.";$("status").textContent="LISTENING";$("micLabel").textContent="PO DËGJOJ..."};
-recognition.onresult=e=>{const r=e.results[e.results.length-1];$("userCommand").textContent=r[0].transcript;if(r.isFinal)executeCommand(r[0].transcript)};
-recognition.onerror=e=>{const msg=e.error==="service-not-allowed"?"Mikrofoni u lejua, por shërbimi i njohjes së zërit në Safari nuk pranoi kërkesën. Do të duhet motor tjetër zëri.":"Gabim në njohjen e zërit: "+e.error;reply(msg)};
-recognition.onend=()=>{listening=false;stopMicStream();orb.classList.remove("listening");$("status").textContent="READY";$("micLabel").textContent="SHTYP PËR TË FOLUR"};
-try{recognition.start()}catch(e){stopMicStream();reply("Njohja e zërit nuk mund të niset. Provo përsëri.")}
-}
-micButton.addEventListener("click",startListening);
+if(c.startsWith("hape faqen ")||c.startsWith("hap faqen ")){const q=raw.replace(/^(hape|hap) faqen\s+/i,"").trim();return openPage("https://www.google.com/search?q="+encodeURIComponent(q),"Po kërkoj faqen "+q)}
+if(c.includes("sa është data")||c.includes("sa eshte data"))return reply("Sot është "+new Date().toLocaleDateString("sq-AL",{weekday:"long",year:"numeric",month:"long",day:"numeric"}));
+reply("E dëgjova: "+raw+". Kjo komandë ende nuk është lidhur me një veprim.");}
+async function loadWhisper(){if(asr)return asr;if(loadingModel)return loadingModel;
+loadingModel=(async()=>{setStatus("DUKE NGARKUAR");$("assistantTitle").textContent="Po përgatit zërin...";$("assistantText").textContent="Herën e parë shkarkohet modeli i shqipes. Mbaje faqen hapur.";
+const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
+env.allowLocalModels=false;env.useBrowserCache=true;
+asr=await pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{dtype:"q8",progress_callback:p=>{if(p.status==="progress"&&p.total){const n=Math.round(p.loaded/p.total*100);$("assistantText").textContent="Po shkarkohet modeli i zërit: "+n+"%";}}});
+return asr;})();try{return await loadingModel}catch(e){loadingModel=null;asr=null;throw e}}
+async function to16k(blob){const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw new Error("AudioContext nuk mbështetet");const ctx=new Ctx();try{const buf=await ctx.decodeAudioData(await blob.arrayBuffer());const input=buf.getChannelData(0);const ratio=buf.sampleRate/16000;const length=Math.floor(input.length/ratio);const out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*ratio;const a=Math.floor(pos),b=Math.min(a+1,input.length-1),f=pos-a;out[i]=input[a]*(1-f)+input[b]*f;}return out;}finally{await ctx.close()}}
+async function transcribe(blob){try{setStatus("DUKE PËRPUNUAR");$("assistantTitle").textContent="Po të dëgjoj...";$("assistantText").textContent="Po e kthej zërin në tekst në këtë pajisje.";
+const model=await loadWhisper();const audio=await to16k(blob);const result=await model(audio,{language:"albanian",task:"transcribe",chunk_length_s:25,stride_length_s:5});const text=(result.text||"").trim();if(!text){reply("Nuk arrita të kuptoj fjalët. Provo edhe një herë.");return}executeCommand(text);
+}catch(e){reply("Nuk u përpunua audio: "+(e.message||e)+". Kontrollo internetin dhe provo përsëri.");}finally{setStatus("READY");orb.classList.remove("listening");micButton.textContent="🎙️";}}
+async function startRecording(){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){reply("Regjistrimi i audios nuk mbështetet nga ky shfletues. Hape në Safari të përditësuar.");return}
+try{mediaStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});chunks=[];const mime=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(mediaStream,mime?{mimeType:mime}:undefined);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||"audio/mp4"});mediaStream.getTracks().forEach(t=>t.stop());mediaStream=null;recording=false;transcribe(blob)};recorder.start();recording=true;orb.classList.add("listening");micButton.textContent="⏹️";setStatus("LISTENING");$("assistantTitle").textContent="Po të dëgjoj...";$("assistantText").textContent="Fol shqip. Shtyp përsëri për ta përfunduar."; $("micLabel").textContent="SHTYP PËR TË NDALUAR";
+}catch(e){if(mediaStream)mediaStream.getTracks().forEach(t=>t.stop());mediaStream=null;reply("Nuk u lejua mikrofoni: "+(e.name||e)+". Kontrollo lejen e Safari-t.");}}
+micButton.addEventListener("click",()=>{if(recording){recorder.stop();$("micLabel").textContent="PO PËRPUNOJ...";return}startRecording();});
 document.querySelectorAll("[data-command]").forEach(b=>b.addEventListener("click",()=>executeCommand(b.dataset.command)));
 if("serviceWorker"in navigator&&location.protocol==="https:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
