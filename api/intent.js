@@ -8,9 +8,11 @@ export default async function handler(req,res){
  const {text}=req.body||{};if(!text||typeof text!=="string"||text.length>1000)return res.status(400).json({error:"Komanda mungon ose është shumë e gjatë."});
  // Support natural commands such as: "Hap WhatsApp-in, gjej kontaktin Saimir dhe shkruaj natën e mirë vëlla."
  const normalized=text.toLocaleLowerCase("sq-AL").replace(/[’\x27]/g,"\x27");
- const contactMatch=normalized.match(/(?:hap|hape)\s+whatsapp(?:-in)?[,. ]+(?:gjej|kërko|kerko)\s+(?:kontaktin\s+)?(.+?)\s+(?:dhe\s+)?(?:shkruaj|thuaj|dërgo|dergo)\s+(.+?)[.!?]*$/i);
+ const contactMatch=normalized.match(/(?:hap|hape|hapë)\s+whatsapp(?:-in)?[, .]+(?:gjej|kërko|kerko)\s+(?:(?:kontaktin|emrin\s+e)\s+)?(.+?)\s+(?:dhe|edhe)\s+(?:shkruaj|thuaj|dërgo|dergo)\s+(?:një\s+mesazh\s+)?(.+?)[.!?]*$/i);
  if(contactMatch){
    let recipient=contactMatch[1].trim().replace(/[,.!?]+$/g,"");
+   if(recipient.endsWith("it") && recipient.length>4) recipient=recipient.slice(0,-2);
+   else if(recipient.endsWith("ës")) recipient=recipient.slice(0,-2)+"a";
    let message=contactMatch[2].trim().replace(/^["“]|["”]$/g,"").replace(/[.!?]+$/g,"");
    message=message.charAt(0).toLocaleUpperCase("sq-AL")+message.slice(1);
    return res.status(200).json({action:"whatsapp_message",app:"whatsapp",recipient,message,query:"",subject:"",body:"",date:"",time:"",reply:"Po përgatis mesazhin për "+recipient+" në WhatsApp."});
