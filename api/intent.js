@@ -16,7 +16,6 @@ export default async function handler(req,res){
    return res.status(200).json({action:"whatsapp_message",app:"whatsapp",recipient,message,query:"",subject:"",body:"",date:"",time:"",reply:"Po përgatis mesazhin për "+recipient+" në WhatsApp."});
  }
  // Deterministic Albanian WhatsApp message handling: do not rely on the LLM for this common command.
- const normalized=text.toLocaleLowerCase("sq-AL").replace(/[’']/g,"'");
  const waMatch=normalized.match(/(?:dërgo|dergo|shkruaj)\s+(.+?)\s+në\s+whatsapp\s+(?:një\s+)?mesazh\s+(?:duke\s+i\s+thënë|me\s+tekstin)\s+(.+?)[.!?]*$/i)
    || normalized.match(/(?:dërgo|dergo|shkruaj)\s+(.+?)\s+në\s+whatsapp\s*[:,]?\s*(?:një\s+)?(?:mesazh(?:in)?\s*)?["“]?(.+?)["”]?[.!?]*$/i);
  if(waMatch){
