@@ -7,7 +7,8 @@ export default async function handler(req,res){
  try{
  const {text}=req.body||{};if(!text||typeof text!=="string"||text.length>1000)return res.status(400).json({error:"Komanda mungon ose është shumë e gjatë."});
  // Support natural commands such as: "Hap WhatsApp-in, gjej kontaktin Saimir dhe shkruaj natën e mirë vëlla."
- const contactMatch=normalized.match(/(?:hap|hape)\\s+whatsapp(?:-in)?[,. ]+(?:gjej|kërko|kerko)\\s+(?:kontaktin\\s+)?(.+?)\\s+(?:dhe\\s+)?(?:shkruaj|thuaj|dërgo|dergo)\\s+(.+?)[.!?]*$/i);
+ const normalized=text.toLocaleLowerCase("sq-AL").replace(/[’\x27]/g,"\x27");
+ const contactMatch=normalized.match(/(?:hap|hape)\s+whatsapp(?:-in)?[,. ]+(?:gjej|kërko|kerko)\s+(?:kontaktin\s+)?(.+?)\s+(?:dhe\s+)?(?:shkruaj|thuaj|dërgo|dergo)\s+(.+?)[.!?]*$/i);
  if(contactMatch){
    let recipient=contactMatch[1].trim().replace(/[,.!?]+$/g,"");
    let message=contactMatch[2].trim().replace(/^["“]|["”]$/g,"").replace(/[.!?]+$/g,"");
@@ -16,10 +17,10 @@ export default async function handler(req,res){
  }
  // Deterministic Albanian WhatsApp message handling: do not rely on the LLM for this common command.
  const normalized=text.toLocaleLowerCase("sq-AL").replace(/[’']/g,"'");
- const waMatch=normalized.match(/(?:dërgo|dergo|shkruaj)\\s+(.+?)\\s+në\\s+whatsapp\\s+(?:një\\s+)?mesazh\\s+(?:duke\\s+i\\s+thënë|me\\s+tekstin)\\s+(.+?)[.!?]*$/i)
-   || normalized.match(/(?:dërgo|dergo|shkruaj)\\s+(.+?)\\s+në\\s+whatsapp\\s*[:,]?\\s*(?:një\\s+)?(?:mesazh(?:in)?\\s*)?["“]?(.+?)["”]?[.!?]*$/i);
+ const waMatch=normalized.match(/(?:dërgo|dergo|shkruaj)\s+(.+?)\s+në\s+whatsapp\s+(?:një\s+)?mesazh\s+(?:duke\s+i\s+thënë|me\s+tekstin)\s+(.+?)[.!?]*$/i)
+   || normalized.match(/(?:dërgo|dergo|shkruaj)\s+(.+?)\s+në\s+whatsapp\s*[:,]?\s*(?:një\s+)?(?:mesazh(?:in)?\s*)?["“]?(.+?)["”]?[.!?]*$/i);
  if(waMatch){
-   let recipient=waMatch[1].trim().replace(/^(?:mesazh(?:in)?\\s+)?/i,"").replace(/(?:\\s+një)$/i,"");
+   let recipient=waMatch[1].trim().replace(/^(?:mesazh(?:in)?\s+)?/i,"").replace(/(?:\s+një)$/i,"");
    if(recipient.endsWith("ës")) recipient=recipient.slice(0,-2)+"a";
    else if(recipient.endsWith("e")) recipient=recipient.slice(0,-1)+"a";
    recipient=recipient.charAt(0).toLocaleUpperCase("sq-AL")+recipient.slice(1);
