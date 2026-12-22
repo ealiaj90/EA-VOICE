@@ -16,7 +16,7 @@ function executeIntent(i,raw){
  case"web_search":if(i.query)return launch("https://www.google.com/search?q="+encodeURIComponent(i.query),"Po kërkoj në internet.");break;
  case"tell_time":return reply("Tani është ora "+new Date().toLocaleTimeString("sq-AL",{hour:"2-digit",minute:"2-digit"}));
  case"tell_date":return reply("Sot është "+new Date().toLocaleDateString("sq-AL",{weekday:"long",year:"numeric",month:"long",day:"numeric"}));
- case"whatsapp_message":if(msg)return launch("whatsapp://send?text="+encodeURIComponent(msg),"Mesazhi u përgatit në WhatsApp. Zgjidh kontaktin dhe shtyp Send.");break;
+ case"whatsapp_message":if(rec&&msg){const payload=JSON.stringify({action:"whatsapp_message",recipient:rec,message:msg});return launch(shortcut("EA VOICE WhatsApp",payload),"Po kërkoj kontaktin "+rec+" dhe po përgatis mesazhin në WhatsApp.");}if(msg)return launch("whatsapp://send?text="+encodeURIComponent(msg),"Mesazhi u përgatit në WhatsApp. Zgjidh kontaktin dhe shtyp Send.");break;
  case"sms_message":if(rec&&msg)return launch("sms:"+encodeURIComponent(rec)+"&body="+encodeURIComponent(msg),"SMS u përgatit për "+rec+". Kontrolloje dhe shtyp Send.");break;
  case"phone_call":if(rec)return launch("shortcuts://run-shortcut?name="+encodeURIComponent("EA VOICE Call Contact")+"&input=text&text="+encodeURIComponent(rec),"Po kërkoj kontaktin "+rec+" për telefonatë. Nëse Shortcut nuk është krijuar, shiko udhëzimet më poshtë.");break;
  case"email_compose":return launch("mailto:"+encodeURIComponent(rec)+"?subject="+encodeURIComponent(i.subject||"")+"&body="+encodeURIComponent(i.body||msg),"Emaili u përgatit. Kontrolloje para dërgimit.");
