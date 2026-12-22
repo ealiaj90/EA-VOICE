@@ -6,6 +6,19 @@ export default async function handler(req,res){
  const key=process.env.GEMINI_API_KEY;if(!key)return res.status(500).json({error:"GEMINI_API_KEY mungon në Vercel."});
  try{
  const {text}=req.body||{};if(!text||typeof text!=="string"||text.length>1000)return res.status(400).json({error:"Komanda mungon ose është shumë e gjatë."});
+ // Deterministic Albanian WhatsApp message handling: do not rely on the LLM for this common command.
+ const normalized=text.toLocaleLowerCase("sq-AL").replace(/[’']/g,"'");
+ const waMatch=normalized.match(/(?:dërgo|dergo|shkruaj)\\s+(.+?)\\s+në\\s+whatsapp\\s+(?:një\\s+)?mesazh\\s+(?:duke\\s+i\\s+thënë|me\\s+tekstin)\\s+(.+?)[.!?]*$/i)
+   || normalized.match(/(?:dërgo|dergo|shkruaj)\\s+(.+?)\\s+në\\s+whatsapp\\s*[:,]?\\s*(?:një\\s+)?(?:mesazh(?:in)?\\s*)?["“]?(.+?)["”]?[.!?]*$/i);
+ if(waMatch){
+   let recipient=waMatch[1].trim().replace(/^(?:mesazh(?:in)?\\s+)?/i,"").replace(/(?:\\s+një)$/i,"");
+   if(recipient.endsWith("ës")) recipient=recipient.slice(0,-2)+"a";
+   else if(recipient.endsWith("e")) recipient=recipient.slice(0,-1)+"a";
+   recipient=recipient.charAt(0).toLocaleUpperCase("sq-AL")+recipient.slice(1);
+   let message=waMatch[2].trim().replace(/^["“]|["”]$/g,"").replace(/[.!?]+$/g,"");
+   message=message.charAt(0).toLocaleUpperCase("sq-AL")+message.slice(1);
+   return res.status(200).json({action:"whatsapp_message",app:"whatsapp",recipient,message,query:"",subject:"",body:"",date:"",time:"",reply:"Po përgatis mesazhin në WhatsApp."});
+ }
  const prompt=`Ti je Dynamic Intent Engine i EA VOICE, asistent iPhone që kupton shqip dhe gjermanisht. Kthe VETËM JSON me fushat action, app, recipient, message, query, subject, body, date, time, reply.
 Veprimet:
 open_app (app whatsapp,youtube,google_maps,spotify,gmail,google,amazon,safari)
