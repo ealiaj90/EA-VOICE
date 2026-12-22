@@ -6,6 +6,14 @@ export default async function handler(req,res){
  const key=process.env.GEMINI_API_KEY;if(!key)return res.status(500).json({error:"GEMINI_API_KEY mungon në Vercel."});
  try{
  const {text}=req.body||{};if(!text||typeof text!=="string"||text.length>1000)return res.status(400).json({error:"Komanda mungon ose është shumë e gjatë."});
+ // Support natural commands such as: "Hap WhatsApp-in, gjej kontaktin Saimir dhe shkruaj natën e mirë vëlla."
+ const contactMatch=normalized.match(/(?:hap|hape)\\s+whatsapp(?:-in)?[,. ]+(?:gjej|kërko|kerko)\\s+(?:kontaktin\\s+)?(.+?)\\s+(?:dhe\\s+)?(?:shkruaj|thuaj|dërgo|dergo)\\s+(.+?)[.!?]*$/i);
+ if(contactMatch){
+   let recipient=contactMatch[1].trim().replace(/[,.!?]+$/g,"");
+   let message=contactMatch[2].trim().replace(/^["“]|["”]$/g,"").replace(/[.!?]+$/g,"");
+   message=message.charAt(0).toLocaleUpperCase("sq-AL")+message.slice(1);
+   return res.status(200).json({action:"whatsapp_message",app:"whatsapp",recipient,message,query:"",subject:"",body:"",date:"",time:"",reply:"Po përgatis mesazhin për "+recipient+" në WhatsApp."});
+ }
  // Deterministic Albanian WhatsApp message handling: do not rely on the LLM for this common command.
  const normalized=text.toLocaleLowerCase("sq-AL").replace(/[’']/g,"'");
  const waMatch=normalized.match(/(?:dërgo|dergo|shkruaj)\\s+(.+?)\\s+në\\s+whatsapp\\s+(?:një\\s+)?mesazh\\s+(?:duke\\s+i\\s+thënë|me\\s+tekstin)\\s+(.+?)[.!?]*$/i)
